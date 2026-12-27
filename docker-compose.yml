@@ -1,0 +1,42 @@
+# Two independent clusters:
+#   alpha, bravo, charlie, delta   one node per container, each with its own IP address
+#   demo                           the demo page with its own seven local processes
+
+x-node: &node
+  build: .
+  image: gossipmesh
+  environment:
+    GOSSIPMESH_KEY: ${GOSSIPMESH_KEY:-}
+  healthcheck:
+    test: ["CMD", "gossipmesh", "members", "127.0.0.1:7946"]
+    interval: 5s
+    timeout: 10s
+    retries: 12
+
+services:
+  alpha:
+    <<: *node
+    command: gossipmesh node --name alpha --bind 0.0.0.0:7946 --advertise auto --join bravo:7946
+
+  bravo:
+    <<: *node
+    command: gossipmesh node --name bravo --bind 0.0.0.0:7946 --advertise auto --join alpha:7946
+
+  charlie:
+    <<: *node
+    command: gossipmesh node --name charlie --bind 0.0.0.0:7946 --advertise auto --join alpha:7946
+
+  delta:
+    <<: *node
+    command: gossipmesh node --name delta --bind 0.0.0.0:7946 --advertise auto --join bravo:7946
+
+  demo:
+    build: .
+    image: gossipmesh
+    ports:
+      - "127.0.0.1:8106:8106" # no login, so local only
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8106/api/health')"]
+      interval: 5s
+      timeout: 10s
+      retries: 12
